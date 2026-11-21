@@ -96,6 +96,19 @@
                             </li>
                         @endcan
 
+                        @if(auth()->user()->role?->name === 'moderator')
+                            <li class="nav-item">
+                                <a class="nav-link" href="{{ route('notifications.index') }}">
+                                    Уведомления
+                                    @if(auth()->user()->unreadNotifications()->count() > 0)
+                                        <span class="badge bg-danger">
+                                            {{ auth()->user()->unreadNotifications()->count() }}
+                                        </span>
+                                    @endif
+                                </a>
+                            </li>
+                        @endif
+
                         <li class="nav-item">
                             <span class="nav-link text-info">
                                 {{ auth()->user()->name }}

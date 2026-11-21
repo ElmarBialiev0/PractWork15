@@ -5,7 +5,7 @@ use App\Http\Controllers\MainController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ArticleController;
 use App\Http\Controllers\CommentController;
-
+use App\Http\Controllers\NotificationController;
 // Главная страница
 Route::get('/', [MainController::class, 'index'])
     ->name('home');
@@ -69,6 +69,13 @@ Route::post('/logout', [AuthController::class, 'logout'])
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/comments/{comment}/approve', [CommentController::class, 'approve'])
         ->name('comments.approve');
+
+    // Уведомления
+    Route::get('/notifications', [NotificationController::class, 'index'])
+        ->name('notifications.index');
+    // Отметить уведомление прочитанным
+    Route::post('/notifications/{id}/read', [NotificationController::class, 'markAsRead'])
+        ->name('notifications.read');
 
     Route::delete('/comments/{comment}/reject', [CommentController::class, 'reject'])
         ->name('comments.reject');
