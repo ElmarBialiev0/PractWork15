@@ -9,14 +9,27 @@ use App\Mail\ArticleCreated;
 use App\Models\User;
 use Illuminate\Support\Facades\Mail;
 use App\Jobs\VeryLongJob;
+use App\Events\NewArticleEvent;
+use Illuminate\Support\Facades\Cache;
+
+use App\Notifications\NewArticleNotification;
 class ArticleController
 {
     // Список новостей
+// Список новостей
     public function index()
     {
         Gate::authorize('viewAny', Article::class);
 
-        $articles = Article::paginate(6);
+        $page = request()->get('page', 1);
+
+        $articles = Cache::remember(
+            'articles_page_' . $page,
+            600,
+            function () {
+                return Article::paginate(6);
+            }
+        );
 
         return view('articles.index', [
             'articles' => $articles
@@ -25,9 +38,15 @@ class ArticleController
 
     // Просмотр одной новости
 
+    // Просмотр одной новости
     public function show($id)
     {
-        $article = Article::with('comments.user')->findOrFail($id);
+        $article = Cache::rememberForever(
+            'article_' . $id,
+            function () use ($id) {
+                return Article::with('comments.user')->findOrFail($id);
+            }
+        );
 
         Gate::authorize('view', $article);
 
@@ -60,8 +79,26 @@ class ArticleController
 
         // Сохраняем статью в базе данных
         $article = Article::create($validated);
+        // Очищаем кэш всех страниц со списком статей
+        $lastPage = (int) ceil(Article::count() / 6);
 
+        for ($page = 1; $page <= $lastPage; $page++) {
+            Cache::forget('articles_page_' . $page);
+        }
+        // Находим модератора
+        $moderator = User::whereHas('role', function ($query) {
+            $query->where('name', 'moderator');
+        })->first();
+
+        // Отправляем уведомление модератору
+        if ($moderator) {
+            $moderator->notify(new NewArticleNotification($article));
+        }
+        // Отправляем email модератору через очередь
         VeryLongJob::dispatch($article);
+
+        // Отправляем онлайн-уведомление через Pusher
+        NewArticleEvent::dispatch($article);
 
         return redirect()
             ->route('articles.index')
@@ -97,6 +134,9 @@ class ArticleController
 
         $article->update($validated);
 
+        // Очищаем весь кэш
+        Cache::flush();
+
         return redirect()
             ->route('articles.index')
             ->with('success', 'Новость успешно обновлена!');
@@ -110,6 +150,8 @@ class ArticleController
         Gate::authorize('delete', $article);
 
         $article->delete();
+        // Очищаем весь кэш
+        Cache::flush();
 
         return redirect()
             ->route('articles.index')
