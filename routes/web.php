@@ -6,6 +6,8 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ArticleController;
 use App\Http\Controllers\CommentController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Middleware\SaveArticleView;
+
 // Главная страница
 Route::get('/', [MainController::class, 'index'])
     ->name('home');
@@ -67,13 +69,14 @@ Route::post('/logout', [AuthController::class, 'logout'])
 
 // Защищённые маршруты
 Route::middleware('auth:sanctum')->group(function () {
+
     Route::post('/comments/{comment}/approve', [CommentController::class, 'approve'])
         ->name('comments.approve');
 
     // Уведомления
     Route::get('/notifications', [NotificationController::class, 'index'])
         ->name('notifications.index');
-    // Отметить уведомление прочитанным
+
     Route::post('/notifications/{id}/read', [NotificationController::class, 'markAsRead'])
         ->name('notifications.read');
 
@@ -100,7 +103,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/articles', [ArticleController::class, 'store'])
         ->name('articles.store');
 
+    // Просмотр статьи с записью URL в БД
     Route::get('/articles/{id}', [ArticleController::class, 'show'])
+        ->middleware(SaveArticleView::class)
         ->name('articles.show');
 
     Route::get('/articles/{id}/edit', [ArticleController::class, 'edit'])
@@ -111,5 +116,4 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::delete('/articles/{id}', [ArticleController::class, 'destroy'])
         ->name('articles.destroy');
-
 });
